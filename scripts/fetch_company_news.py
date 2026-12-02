@@ -43,12 +43,38 @@ SUPABASE_KEY = (
 
 GNEWS_RSS = "https://news.google.com/rss/search"
 
-# Sources that are not credible financial news outlets.
-# Matched case-insensitively against source_name.
-_BLOCKED_SOURCES = {
-    "instagram", "facebook", "twitter", "x.com", "youtube", "reddit",
-    "tiktok", "pinterest", "tumblr", "linkedin", "whatsapp", "telegram",
-    "snapchat", "quora", "medium", "substack", "wikipedia",
+# Only store articles from these credible financial news outlets.
+# Matched case-insensitively as a substring of source_name.
+_ALLOWED_SOURCES = {
+    # Indian financial press
+    "economic times", "et markets", "et now",
+    "mint", "livemint",
+    "business standard",
+    "financial express",
+    "moneycontrol",
+    "cnbc-tv18", "cnbctv18", "cnbc tv18",
+    "ndtv profit", "ndtv",
+    "hindu businessline", "business line", "businessline",
+    "the hindu",
+    "outlook business", "outlook money",
+    "india today business",
+    "zee business",
+    "firstpost",
+    "the core", "thecore",
+    "news18",
+    "inc42",
+    "entrackr",
+    "vccircle",
+    # Wire services / international
+    "reuters",
+    "bloomberg",
+    "associated press", "ap news",
+    "afp",
+    "press trust of india", "pti",
+    "ians",
+    # Exchanges / regulators (for official announcements)
+    "bse", "nse",
+    "sebi",
 }
 
 
@@ -179,9 +205,9 @@ def _entry_snippet(entry) -> str | None:
     return plain[:1000] or None
 
 
-def _is_blocked(source: str) -> bool:
+def _is_allowed(source: str) -> bool:
     s = source.lower().strip()
-    return any(b in s for b in _BLOCKED_SOURCES)
+    return any(a in s for a in _ALLOWED_SOURCES)
 
 
 def upsert_news(ticker: str, entries: list) -> int:
@@ -197,7 +223,7 @@ def upsert_news(ticker: str, entries: list) -> int:
         if not title:
             continue
         source = _entry_source(e)
-        if _is_blocked(source):
+        if not _is_allowed(source):
             continue
         records.append({
             "ticker":        ticker,
