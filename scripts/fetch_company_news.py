@@ -43,6 +43,14 @@ SUPABASE_KEY = (
 
 GNEWS_RSS = "https://news.google.com/rss/search"
 
+# Sources that are not credible financial news outlets.
+# Matched case-insensitively against source_name.
+_BLOCKED_SOURCES = {
+    "instagram", "facebook", "twitter", "x.com", "youtube", "reddit",
+    "tiktok", "pinterest", "tumblr", "linkedin", "whatsapp", "telegram",
+    "snapchat", "quora", "medium", "substack", "wikipedia",
+}
+
 
 # ---------------------------------------------------------------------------
 # Supabase PostgREST helpers
@@ -171,6 +179,11 @@ def _entry_snippet(entry) -> str | None:
     return plain[:1000] or None
 
 
+def _is_blocked(source: str) -> bool:
+    s = source.lower().strip()
+    return any(b in s for b in _BLOCKED_SOURCES)
+
+
 def upsert_news(ticker: str, entries: list) -> int:
     if not entries:
         return 0
@@ -183,11 +196,14 @@ def upsert_news(ticker: str, entries: list) -> int:
         title = _strip_source_suffix((getattr(e, "title", "") or "").strip())
         if not title:
             continue
+        source = _entry_source(e)
+        if _is_blocked(source):
+            continue
         records.append({
             "ticker":        ticker,
             "title":         title[:500],
             "url":           url[:1000],
-            "source_name":   _entry_source(e)[:200] or None,
+            "source_name":   source[:200] or None,
             "published_at":  _entry_date(e),
             "snippet":       _entry_snippet(e),
             "thumbnail_url": None,
