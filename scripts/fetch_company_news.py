@@ -1,14 +1,11 @@
 """
-Fetch company-specific news via SerpAPI Google News and store in
-company_news table.
+Fetch company-specific news via Google News RSS and store in company_news table.
 
-For each active company, runs one Google News search targeting the
-company name + "earnings results" and upserts up to 10 articles.
-Skips companies already refreshed within --fresh-hours hours (default 20)
-to avoid burning API credits on repeat runs.
+For each active company, fetches the Google News RSS feed for the company name
++ "earnings results" and upserts up to 10 articles. Skips companies already
+refreshed within --fresh-hours hours (default 20).
 
-Requires SERPAPI_KEY env var.
-Uses direct PostgREST HTTP (no supabase SDK — avoids pydantic_core).
+No API key required. Uses direct PostgREST HTTP (no supabase SDK).
 
 Usage:
     py scripts/fetch_company_news.py                   # all active companies
@@ -26,6 +23,7 @@ import sys
 import time
 import traceback
 from datetime import date, datetime, timezone, timedelta
+from urllib.parse import quote as urlquote
 
 try:
     from dotenv import load_dotenv
@@ -33,6 +31,7 @@ try:
 except Exception:
     pass
 
+import feedparser
 import requests as _req
 
 SUPABASE_URL = (os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or "").rstrip("/")
@@ -41,9 +40,8 @@ SUPABASE_KEY = (
     or os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY")
     or ""
 )
-SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "")
 
-SERPAPI_ENDPOINT = "https://serpapi.com/search"
+GNEWS_RSS = "https://news.google.com/rss/search"
 
 
 # ---------------------------------------------------------------------------
@@ -84,7 +82,6 @@ def sb_upsert(table: str, records: list[dict], on_conflict: str) -> None:
 
 
 def latest_news_date(ticker: str) -> str | None:
-    """Return ISO date of the most recently fetched article for ticker, or None."""
     r = _req.get(
         f"{SUPABASE_URL}/rest/v1/company_news",
         headers=_sb_headers(),
@@ -120,86 +117,80 @@ def short_name(raw: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# SerpAPI
+# Google News RSS
 # ---------------------------------------------------------------------------
 
-def fetch_news(company_name: str) -> list[dict]:
+def fetch_news(company_name: str) -> list:
     name = short_name(company_name)
     q = f"{name} earnings results quarterly"
+    url = f"{GNEWS_RSS}?q={urlquote(q)}&hl=en-IN&gl=IN&ceid=IN:en"
     try:
-        r = _req.get(
-            SERPAPI_ENDPOINT,
-            params={
-                "engine": "google_news",
-                "q": q,
-                "gl": "in",
-                "hl": "en",
-                "num": "10",
-                "api_key": SERPAPI_KEY,
-            },
-            timeout=20,
-        )
-        r.raise_for_status()
-        return r.json().get("news_results") or []
+        feed = feedparser.parse(url)
+        return feed.entries[:10]
     except Exception as e:
-        print(f"    [warn] SerpAPI error: {e}", file=sys.stderr)
+        print(f"    [warn] RSS fetch error: {e}", file=sys.stderr)
         return []
 
 
-def parse_date(raw: str | None) -> str | None:
-    """Convert SerpAPI date strings to YYYY-MM-DD. Returns None on failure."""
-    if not raw:
-        return None
-    raw = raw.strip()
-    # Already ISO
-    if re.match(r"\d{4}-\d{2}-\d{2}", raw):
-        return raw[:10]
-    # "2 days ago", "3 hours ago", etc.
-    m = re.match(r"(\d+)\s+(hour|day|week|month)s?\s+ago", raw, re.I)
-    if m:
-        n, unit = int(m[1]), m[2].lower()
-        delta = {
-            "hour": timedelta(hours=n),
-            "day": timedelta(days=n),
-            "week": timedelta(weeks=n),
-            "month": timedelta(days=n * 30),
-        }.get(unit, timedelta(days=0))
-        return (datetime.now(timezone.utc) - delta).strftime("%Y-%m-%d")
-    # Try common formats
-    for fmt in ("%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%d %B %Y"):
+def _strip_source_suffix(title: str) -> str:
+    """Google News titles often end with ' - Source Name'. Strip the suffix."""
+    idx = title.rfind(" - ")
+    if idx > 20:
+        return title[:idx].strip()
+    return title
+
+
+def _entry_source(entry) -> str:
+    src = getattr(entry, "source", None)
+    if src:
+        t = getattr(src, "title", "") or ""
+        if t:
+            return t
+    # Fall back: last " - " segment of raw title
+    raw = getattr(entry, "title", "") or ""
+    idx = raw.rfind(" - ")
+    if idx > 0:
+        return raw[idx + 3:].strip()
+    return ""
+
+
+def _entry_date(entry) -> str | None:
+    pt = getattr(entry, "published_parsed", None)
+    if pt:
         try:
-            return datetime.strptime(raw[:20].strip(), fmt).strftime("%Y-%m-%d")
-        except ValueError:
+            return datetime(*pt[:3]).strftime("%Y-%m-%d")
+        except Exception:
             pass
     return None
 
 
-def upsert_news(ticker: str, articles: list[dict]) -> int:
-    if not articles:
+def _entry_snippet(entry) -> str | None:
+    raw = getattr(entry, "summary", None) or ""
+    plain = re.sub(r"<[^>]+>", " ", raw).strip()
+    plain = re.sub(r"\s+", " ", plain)
+    return plain[:1000] or None
+
+
+def upsert_news(ticker: str, entries: list) -> int:
+    if not entries:
         return 0
     today = date.today().isoformat()
     records = []
-    for a in articles:
-        url = a.get("link") or a.get("url") or ""
+    for e in entries:
+        url = getattr(e, "link", "") or ""
         if not url:
             continue
-        title = (a.get("title") or "").strip()
+        title = _strip_source_suffix((getattr(e, "title", "") or "").strip())
         if not title:
             continue
-        source = ""
-        src = a.get("source")
-        if isinstance(src, dict):
-            source = src.get("name", "")
-        elif isinstance(src, str):
-            source = src
         records.append({
             "ticker":        ticker,
             "title":         title[:500],
             "url":           url[:1000],
-            "source_name":   source[:200] or None,
-            "published_at":  parse_date(a.get("date")),
-            "snippet":       (a.get("snippet") or "")[:1000] or None,
-            "thumbnail_url": (a.get("thumbnail", {}) or {}).get("src", None),
+            "source_name":   _entry_source(e)[:200] or None,
+            "published_at":  _entry_date(e),
+            "snippet":       _entry_snippet(e),
+            "thumbnail_url": None,
             "fetched_at":    today,
         })
     if not records:
@@ -218,13 +209,10 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="Cap number of companies")
     ap.add_argument("--fresh-hours", type=float, default=20,
                     help="Skip companies with news fetched within this many hours")
-    ap.add_argument("--delay", type=float, default=1.2,
-                    help="Seconds between API calls")
+    ap.add_argument("--delay", type=float, default=0.5,
+                    help="Seconds between RSS requests")
     args = ap.parse_args()
 
-    if not SERPAPI_KEY:
-        print("Missing SERPAPI_KEY", file=sys.stderr)
-        sys.exit(1)
     if not SUPABASE_URL or not SUPABASE_KEY:
         print("Missing SUPABASE env vars", file=sys.stderr)
         sys.exit(1)
@@ -250,7 +238,6 @@ def main() -> None:
         ticker = co["ticker"]
         name   = co["company_name"]
 
-        # Skip if recently fetched
         if fresh_cutoff:
             last = latest_news_date(ticker)
             if last and last >= fresh_cutoff:
@@ -258,8 +245,8 @@ def main() -> None:
                 continue
 
         try:
-            articles = fetch_news(name)
-            n = upsert_news(ticker, articles)
+            entries = fetch_news(name)
+            n = upsert_news(ticker, entries)
             print(f"  {ticker:22s}  {n:2d} articles")
             ok += 1
         except Exception:
