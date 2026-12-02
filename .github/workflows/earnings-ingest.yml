@@ -85,6 +85,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL:  ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ANTHROPIC_API_KEY:         ${{ secrets.ANTHROPIC_API_KEY }}
+      SERPAPI_KEY:               ${{ secrets.SERPAPI_KEY }}
       NSE_RPS: "2"
       BSE_RPS: "2"
     steps:
@@ -167,6 +168,9 @@ jobs:
               # Skips weekends automatically; || true so a Yahoo blip
               # (holiday, no data) never fails the workflow.
               python scripts/eod_price_history.py || true
+              # Company news — SerpAPI Google News per company (skips tickers
+              # already refreshed within 20h, so safe to run 3x daily).
+              python scripts/fetch_company_news.py || true
               ;;
             hourly)
               # Lightweight XBRL + filing-link check — runs every 2 hours.

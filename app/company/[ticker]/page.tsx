@@ -65,7 +65,17 @@ function SourceChip({ source, quality }: { source: string; quality: string }) {
   );
 }
 
-type Tab = "overview" | "peers" | "filings" | "announcements" | "annual-reports";
+type Tab = "overview" | "news" | "peers" | "filings" | "announcements" | "annual-reports";
+
+interface NewsArticle {
+  id: string;
+  title: string;
+  url: string;
+  source_name: string | null;
+  published_at: string | null;
+  snippet: string | null;
+  thumbnail_url: string | null;
+}
 
 interface Announcement {
   id: string;
@@ -110,6 +120,8 @@ export default function CompanyDetail() {
   const [announcementsLoading, setAnnouncementsLoading] = useState(false);
   const [annualReports, setAnnualReports] = useState<AnnualReport[] | null>(null);
   const [annualReportsLoading, setAnnualReportsLoading] = useState(false);
+  const [companyNews, setCompanyNews] = useState<NewsArticle[] | null>(null);
+  const [newsLoading, setNewsLoading] = useState(false);
 
   // ── AEO structured data ────────────────────────────────────────────────
   // BreadcrumbList is stable once `data` arrives and never changes after
@@ -284,6 +296,16 @@ export default function CompanyDetail() {
   }, [tab, ticker, peers]);
 
   useEffect(() => {
+    if (tab !== "news" || companyNews !== null) return;
+    setNewsLoading(true);
+    fetch(`/api/company-news/${encodeURIComponent(ticker)}`)
+      .then((r) => r.json())
+      .then((j) => setCompanyNews(j.ok ? j.data.articles : []))
+      .catch(() => setCompanyNews([]))
+      .finally(() => setNewsLoading(false));
+  }, [tab, ticker, companyNews]);
+
+  useEffect(() => {
     if (tab !== "announcements" || announcements !== null) return;
     setAnnouncementsLoading(true);
     fetch(`/api/announcements/${encodeURIComponent(ticker)}`)
@@ -387,9 +409,10 @@ export default function CompanyDetail() {
           context immediately without scrolling past charts and tables. */}
       {data.quarters.length > 0 && (
         <div className="border-b border-core-line -mx-4 md:-mx-0 px-4 md:px-0 flex gap-0 overflow-x-auto scrollbar-none">
-          {(["overview", "peers", "filings", "announcements", "annual-reports"] as Tab[]).map((t) => {
+          {(["overview", "news", "peers", "filings", "announcements", "annual-reports"] as Tab[]).map((t) => {
             const labels: Record<Tab, string> = {
               overview: "Overview",
+              news: "News",
               peers: "Peers",
               filings: "Filings",
               announcements: "Announcements",
@@ -397,6 +420,7 @@ export default function CompanyDetail() {
             };
             const counts: Record<Tab, string | null> = {
               overview: null,
+              news: companyNews != null ? String(companyNews.length) : null,
               peers: peers != null ? String(peers.length) : null,
               filings: String(data.quarters.filter((q) => q.filing_url).length) || null,
               announcements: announcements != null ? String(announcements.length) : null,
@@ -640,6 +664,65 @@ export default function CompanyDetail() {
             Last updated {formatDate(latest?.fetched_at ?? null)}.
           </section>
         </>
+      )}
+
+      {/* ── News tab ──────────────────────────────────────────────────── */}
+      {tab === "news" && (
+        <section>
+          <header className="flex items-baseline justify-between mb-3">
+            <h2 className="text-base font-bold tracking-tight">Latest news</h2>
+            {companyNews && (
+              <span className="text-[10px] uppercase tracking-wide text-core-muted">
+                {companyNews.length} articles
+              </span>
+            )}
+          </header>
+          {newsLoading && (
+            <div className="card p-8 text-sm text-core-muted">Loading news…</div>
+          )}
+          {!newsLoading && companyNews && companyNews.length === 0 && (
+            <div className="card p-8 text-sm text-core-muted">
+              No news found yet. Articles are fetched daily by the pipeline.
+            </div>
+          )}
+          {!newsLoading && companyNews && companyNews.length > 0 && (
+            <div className="card divide-y divide-core-line">
+              {companyNews.map((a) => (
+                <a
+                  key={a.id}
+                  href={a.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex gap-3 py-3 px-4 hover:bg-core-surface transition-colors group"
+                >
+                  {a.thumbnail_url && (
+                    <img
+                      src={a.thumbnail_url}
+                      alt=""
+                      className="w-16 h-14 object-cover rounded shrink-0 mt-0.5"
+                      loading="lazy"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-core-ink leading-snug group-hover:text-core-pink transition-colors line-clamp-2">
+                      {a.title}
+                    </p>
+                    {a.snippet && (
+                      <p className="text-[12px] text-core-muted mt-1 leading-snug line-clamp-2">
+                        {a.snippet}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-2 mt-1.5 text-[11px] text-core-muted">
+                      {a.source_name && <span className="font-medium">{a.source_name}</span>}
+                      {a.source_name && a.published_at && <span>·</span>}
+                      {a.published_at && <span>{formatDate(a.published_at)}</span>}
+                    </div>
+                  </div>
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* ── Peers tab ─────────────────────────────────────────────────── */}
