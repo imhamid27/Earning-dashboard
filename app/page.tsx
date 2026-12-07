@@ -279,7 +279,7 @@ export default async function Home() {
 
         {/* Internal linking row — funnels homepage juice to the three
             major secondary indexes. Helps both SEO (depth) and UX. */}
-        <div className="border-t border-core-line pt-8 mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 text-[14px]">
+        <div className="border-t border-core-line pt-8 mt-10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 text-[14px]">
           <a href="/q4" className="block group">
             <div className="text-[10px] uppercase tracking-[0.18em] text-core-muted group-hover:text-core-pink">
               Section
@@ -302,6 +302,18 @@ export default async function Home() {
             <p className="mt-1 text-core-muted leading-relaxed">
               Revenue and profit growth aggregated across IT, Banking, FMCG,
               Auto, Pharma and more.
+            </p>
+          </a>
+          <a href="/screener" className="block group">
+            <div className="text-[10px] uppercase tracking-[0.18em] text-core-muted group-hover:text-core-pink">
+              Section
+            </div>
+            <div className="mt-1 font-bold text-core-ink group-hover:text-core-pink">
+              Earnings Screener →
+            </div>
+            <p className="mt-1 text-core-muted leading-relaxed">
+              Filter {q} companies by revenue growth, profit growth and net
+              margin — with sector and market-cap slicers.
             </p>
           </a>
           <a href="/upcoming" className="block group">
