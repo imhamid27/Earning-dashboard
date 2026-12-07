@@ -10,8 +10,10 @@ export default function Header() {
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropOpen, setDropOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
   const [quarters, setQuarters] = useState<string[]>([ACTIVE_QUARTER]);
   const dropRef = useRef<HTMLDivElement>(null);
+  const exploreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/quarters?v=2")
@@ -20,32 +22,29 @@ export default function Header() {
       .catch(() => {});
   }, []);
 
-  // Close dropdown on outside click.
+  // Close dropdowns on outside click.
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (dropRef.current && !dropRef.current.contains(e.target as Node)) {
-        setDropOpen(false);
-      }
+      if (dropRef.current && !dropRef.current.contains(e.target as Node)) setDropOpen(false);
+      if (exploreRef.current && !exploreRef.current.contains(e.target as Node)) setExploreOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
   // Close everything on route change.
-  useEffect(() => { setMenuOpen(false); setDropOpen(false); }, [pathname]);
+  useEffect(() => { setMenuOpen(false); setDropOpen(false); setExploreOpen(false); }, [pathname]);
 
   const isOnResults = pathname.startsWith("/results");
   const labelToSlug = (q: string) => q.replace(/ /g, "-");
 
-  const SIMPLE_NAV = [
-    { href: "/",                    label: "Dashboard"  },
-    { href: "/sectors",             label: "Sectors"    },
-    { href: "/screener",            label: "Screener"   },
-    { href: "/compare",             label: "Compare"    },
-    { href: "/market-movers",       label: "Movers"     },
-    { href: "/upcoming",            label: "Upcoming"   },
-    { href: "/year-in-review/2026", label: "2026 Review"},
+  const EXPLORE_NAV = [
+    { href: "/sectors",       label: "Sectors",   desc: "Sector-wise earnings"   },
+    { href: "/screener",      label: "Screener",  desc: "Filter by growth & margin" },
+    { href: "/compare",       label: "Compare",   desc: "Side-by-side companies" },
+    { href: "/market-movers", label: "Movers",    desc: "Top gainers & losers"   },
   ];
+  const isExploreActive = EXPLORE_NAV.some((n) => isActive(n.href));
 
   return (
     <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-core-line">
@@ -125,8 +124,50 @@ export default function Header() {
             )}
           </div>
 
-          {/* Sectors + Upcoming */}
-          {SIMPLE_NAV.slice(1).map((n) => (
+          {/* Explore dropdown */}
+          <div ref={exploreRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setExploreOpen((v) => !v)}
+              className={`relative flex items-center gap-1 px-3 py-2 text-[13px] font-medium tracking-tight transition-colors
+                ${isExploreActive ? "text-core-ink" : "text-core-muted hover:text-core-ink"}`}
+            >
+              Explore
+              <svg
+                width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden
+                className={`transition-transform duration-150 ${exploreOpen ? "rotate-180" : ""}`}
+              >
+                <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {isExploreActive && (
+                <span className="absolute left-3 right-3 -bottom-[9px] h-[2px] bg-core-pink" aria-hidden />
+              )}
+            </button>
+
+            {exploreOpen && (
+              <div className="absolute top-full left-0 mt-2 w-52 bg-white border border-core-line rounded-lg shadow-lg py-1 z-50">
+                {EXPLORE_NAV.map((n) => (
+                  <Link
+                    key={n.href}
+                    href={n.href}
+                    className={`flex flex-col px-4 py-2.5 transition-colors group
+                      ${isActive(n.href) ? "bg-core-pink/5" : "hover:bg-core-surface"}`}
+                  >
+                    <span className={`text-[13px] font-medium ${isActive(n.href) ? "text-core-pink" : "text-core-ink group-hover:text-core-pink"}`}>
+                      {n.label}
+                    </span>
+                    <span className="text-[11px] text-core-muted mt-0.5">{n.desc}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Top-level: Upcoming + 2026 Review */}
+          {[
+            { href: "/upcoming",            label: "Upcoming"    },
+            { href: "/year-in-review/2026", label: "2026 Review" },
+          ].map((n) => (
             <Link
               key={n.href}
               href={n.href}
@@ -205,34 +246,23 @@ export default function Header() {
               })}
             </div>
 
-            <Link
-              href="/sectors"
-              className={`py-3 text-[15px] font-medium border-b border-core-line
-                ${isActive("/sectors") ? "text-core-pink" : "text-core-ink"}`}
-            >
-              Sectors
-            </Link>
-            <Link
-              href="/screener"
-              className={`py-3 text-[15px] font-medium border-b border-core-line
-                ${isActive("/screener") ? "text-core-pink" : "text-core-ink"}`}
-            >
-              Screener
-            </Link>
-            <Link
-              href="/compare"
-              className={`py-3 text-[15px] font-medium border-b border-core-line
-                ${isActive("/compare") ? "text-core-pink" : "text-core-ink"}`}
-            >
-              Compare
-            </Link>
-            <Link
-              href="/market-movers"
-              className={`py-3 text-[15px] font-medium border-b border-core-line
-                ${isActive("/market-movers") ? "text-core-pink" : "text-core-ink"}`}
-            >
-              Movers
-            </Link>
+            {/* Explore section — always expanded on mobile */}
+            <div className="border-b border-core-line">
+              <div className="py-2 text-[11px] uppercase tracking-[0.14em] text-core-muted">
+                Explore
+              </div>
+              {EXPLORE_NAV.map((n) => (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  className={`py-2.5 pl-3 text-[15px] font-medium flex items-center gap-2
+                    ${isActive(n.href) ? "text-core-pink" : "text-core-ink"}`}
+                >
+                  <span className="w-1 h-1 rounded-full bg-current opacity-40" />
+                  {n.label}
+                </Link>
+              ))}
+            </div>
             <Link
               href="/upcoming"
               className={`py-3 text-[15px] font-medium border-b border-core-line
