@@ -11,6 +11,8 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropOpen, setDropOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
+  // Separate from exploreOpen: the desktop outside-click handler would close it on every tap.
+  const [mobileExploreOpen, setMobileExploreOpen] = useState(false);
   const [quarters, setQuarters] = useState<string[]>([ACTIVE_QUARTER]);
   const dropRef = useRef<HTMLDivElement>(null);
   const exploreRef = useRef<HTMLDivElement>(null);
@@ -33,7 +35,7 @@ export default function Header() {
   }, []);
 
   // Close everything on route change.
-  useEffect(() => { setMenuOpen(false); setDropOpen(false); setExploreOpen(false); }, [pathname]);
+  useEffect(() => { setMenuOpen(false); setDropOpen(false); setExploreOpen(false); setMobileExploreOpen(false); }, [pathname]);
 
   const isOnResults = pathname.startsWith("/results");
   const labelToSlug = (q: string) => q.replace(/ /g, "-");
@@ -246,12 +248,24 @@ export default function Header() {
               })}
             </div>
 
-            {/* Explore section — always expanded on mobile */}
+            {/* Explore section — tap to open */}
             <div className="border-b border-core-line">
-              <div className="py-2 text-[11px] uppercase tracking-[0.14em] text-core-muted">
+              <button
+                type="button"
+                aria-expanded={mobileExploreOpen}
+                onClick={() => setMobileExploreOpen((v) => !v)}
+                className={`w-full py-3 flex items-center justify-between text-[15px] font-medium
+                  ${isExploreActive ? "text-core-pink" : "text-core-ink"}`}
+              >
                 Explore
-              </div>
-              {EXPLORE_NAV.map((n) => (
+                <svg
+                  width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden
+                  className={`transition-transform duration-150 ${mobileExploreOpen ? "rotate-180" : ""}`}
+                >
+                  <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {mobileExploreOpen && EXPLORE_NAV.map((n) => (
                 <Link
                   key={n.href}
                   href={n.href}
