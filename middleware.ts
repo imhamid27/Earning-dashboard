@@ -46,7 +46,20 @@ const TIER_LONG = "public, max-age=120, s-maxage=600, stale-while-revalidate=180
 // Page paths whose Cache-Control we override. Exact-match set for the
 // top-level routes; the dynamic / alias families are caught by
 // startsWith() below.
-const EXACT_PATHS = new Set<string>(["/", "/q4", "/sectors", "/upcoming"]);
+//
+// Every new static page must be added here AND to `matcher` below.
+// Otherwise CloudFront keeps its HTML for a year, and after the next
+// deploy that HTML points at JS/CSS files which no longer exist.
+const EXACT_PATHS = new Set<string>([
+  "/",
+  "/q4",
+  "/sectors",
+  "/upcoming",
+  "/screener",
+  "/compare",
+  "/market-movers",
+  "/year-in-review/2026",
+]);
 
 export function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
@@ -90,6 +103,10 @@ export const config = {
     "/q4",
     "/sectors",
     "/upcoming",
+    "/screener",
+    "/compare",
+    "/market-movers",
+    "/year-in-review/2026",
     "/company/:path*",
     "/earnings/:path*",
     "/private/:path*",
