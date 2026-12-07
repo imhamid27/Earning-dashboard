@@ -65,6 +65,8 @@ export interface LatestQuarterRow {
   // The actual date the company filed these numbers (distinct from the
   // quarter-end date). Primary trust signal on the UI.
   result_date?: string | null;
+  // Market cap bucket from exchange metadata: LARGE | MID | SMALL
+  market_cap_bucket?: string | null;
   // User-facing status. Maps to exactly four strings in the UI.
   status?: "announced_with_numbers" | "announced" | "scheduled" | "awaiting";
   // Data source. Used to show "Verified from filing" confidence badge.

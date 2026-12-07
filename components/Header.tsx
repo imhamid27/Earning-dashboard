@@ -40,6 +40,7 @@ export default function Header() {
   const SIMPLE_NAV = [
     { href: "/",                    label: "Dashboard"  },
     { href: "/sectors",             label: "Sectors"    },
+    { href: "/screener",            label: "Screener"   },
     { href: "/compare",             label: "Compare"    },
     { href: "/market-movers",       label: "Movers"     },
     { href: "/upcoming",            label: "Upcoming"   },
@@ -210,6 +211,13 @@ export default function Header() {
                 ${isActive("/sectors") ? "text-core-pink" : "text-core-ink"}`}
             >
               Sectors
+            </Link>
+            <Link
+              href="/screener"
+              className={`py-3 text-[15px] font-medium border-b border-core-line
+                ${isActive("/screener") ? "text-core-pink" : "text-core-ink"}`}
+            >
+              Screener
             </Link>
             <Link
               href="/compare"
