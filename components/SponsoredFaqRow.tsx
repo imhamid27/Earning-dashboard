@@ -4,7 +4,7 @@
 // chevron, expandable body. It carries a "Sponsored" tag, is not counted as a question and is not in the FAQ
 // structured data. Same offers and rotation as the other sponsored cards. Renders nothing when none are on.
 // The badge number comes from a CSS counter on the list, so the numbering stays 01, 02, 03 with or without it.
-import { SPONSORED_REL, useSponsoredOffer } from "@/components/useSponsoredOffer";
+import { sponsoredLink, useSponsoredOffer } from "@/components/useSponsoredOffer";
 
 export default function SponsoredFaqRow() {
   const card = useSponsoredOffer();
@@ -30,7 +30,7 @@ export default function SponsoredFaqRow() {
         <div className="ml-11 max-w-3xl text-[14px] leading-relaxed text-core-muted md:text-[15px]">
           {card.text}
           <div className="mt-3">
-            <a href={card.url} target="_blank" rel={SPONSORED_REL} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-core-pink px-5 text-[14px] font-bold text-white active:brightness-90">
+            <a {...sponsoredLink(card)} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-core-pink px-5 text-[14px] font-bold text-white active:brightness-90">
               {card.cta} <span aria-hidden="true">&rarr;</span>
             </a>
           </div>

@@ -1,7 +1,8 @@
 // Private: add a draft, edit, switch on/off, reset to the original copy, remove.
-import { getStore, type Offer } from "@/lib/ads/store";
+// op "own" creates (no id) or edits (id) one of our own ads.
+import { getStore, OWN_PREFIX, type Offer } from "@/lib/ads/store";
 import { guard, json } from "@/lib/ads/guard";
-import { parseFields, parsePages, isHttps } from "@/lib/ads/validate";
+import { parseFields, parsePages, parseOwn, isHttps, MAX_OWN_ADS } from "@/lib/ads/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,29 @@ export async function POST(req: Request) {
     return json({ offers: await store.listOffers() });
   }
 
+  if (b.op === "own") {
+    const f = parseOwn(b); if ("error" in f) return json(f, 400);
+    const pages = parsePages(b.pages); if ("error" in pages) return json(pages, 400);
+    if (typeof b.live !== "boolean") return json({ error: "bad request" }, 400);
+    let own: Offer;
+    if (b.id === undefined) {
+      if (all.filter((x) => x.network === "own").length >= MAX_OWN_ADS) return json({ error: `You can keep ${MAX_OWN_ADS} ads of your own. Remove one first.` }, 400);
+      own = { id: OWN_PREFIX + crypto.randomUUID(), network: "own", campaignId: null, domain: "", orig: { title: "", text: "", cta: "", note: "", url: "" }, live: false, autoPaused: false, pausedReason: "", liveAt: null, createdAt: new Date().toISOString(), pages, ...f };
+    } else {
+      const found = all.find((x) => x.id === b.id && x.network === "own");
+      if (!found) return json({ error: "unknown ad" }, 400);
+      own = Object.assign(found, f, { pages });
+    }
+    if (b.live && !own.live) own.liveAt = new Date().toISOString();
+    own.live = b.live;
+    await store.saveOffer(own);
+    return json({ offers: await store.listOffers() });
+  }
+
   const o = all.find((x) => x.id === b.id);
   if (!o) return json({ error: "unknown offer" }, 400);
+  // Our own ads are edited with op "own" only, and have no original copy to reset to.
+  if (o.network === "own" && (b.op === "save" || b.op === "reset")) return json({ error: "bad op" }, 400);
   if (b.op === "save") {
     const f = parseFields(b, false); if ("error" in f) return json(f, 400);
     const pages = parsePages(b.pages); if ("error" in pages) return json(pages, 400);

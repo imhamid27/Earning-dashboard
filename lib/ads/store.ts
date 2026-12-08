@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type Offer = {
   id: string;
-  network: "cuelinks" | "admitad";
+  network: "cuelinks" | "admitad" | "own"; // "own" = an ad written by us, direct link
   campaignId: number | null;
   name: string;
   domain: string;
@@ -45,18 +45,30 @@ export interface Store {
   setKv(key: string, value: unknown): Promise<void>;
 }
 
+// Our own ads (network "own", id "own-...") live together under one ad_kv key, not in ad_offers:
+// no schema change, and anything that only reads the affiliate table leaves them alone.
+export const OWN_PREFIX = "own-";
+const OWN_KEY = "own_ads";
+
 class SupabaseStore implements Store {
   constructor(private db: SupabaseClient) {}
+  private async listOwn() { return (await this.getKv<Offer[]>(OWN_KEY)) || []; }
   async listOffers() {
     const { data, error } = await this.db.from("ad_offers").select("*").order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return (data || []).map(toOffer);
+    return [...(data || []).map(toOffer), ...(await this.listOwn())];
   }
   async saveOffer(o: Offer) {
+    if (o.network === "own") {
+      const all = await this.listOwn(), i = all.findIndex((x) => x.id === o.id);
+      if (i < 0) all.push(o); else all[i] = o;
+      return this.setKv(OWN_KEY, all);
+    }
     const { error } = await this.db.from("ad_offers").upsert(toRow(o));
     if (error) throw new Error(error.message);
   }
   async deleteOffer(id: string) {
+    if (id.startsWith(OWN_PREFIX)) return this.setKv(OWN_KEY, (await this.listOwn()).filter((x) => x.id !== id));
     const { error } = await this.db.from("ad_offers").delete().eq("id", id);
     if (error) throw new Error(error.message);
   }

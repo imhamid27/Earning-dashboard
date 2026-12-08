@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     const all = await getStore().listOffers();
     const offers = all
       .filter((o) => o.live && !o.autoPaused && isHttps(o.url) && o.pages.includes(page) && o.title && o.text && o.cta)
-      .map((o) => ({ id: o.id, title: o.title, text: o.text, cta: o.cta, note: o.note, url: o.url }));
+      .map((o) => ({ id: o.id, title: o.title, text: o.text, cta: o.cta, note: o.note, url: o.url, direct: o.network === "own" }));
     return NextResponse.json({ offers }, { headers });
   } catch {
     // Missing tables or no database: show nothing, never break the page.

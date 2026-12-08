@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Offer = {
-  id: string; network: "cuelinks" | "admitad"; campaignId: number | null; name: string; domain: string; pages: string[];
+  id: string; network: "cuelinks" | "admitad" | "own"; campaignId: number | null; name: string; domain: string; pages: string[];
   title: string; text: string; cta: string; note: string; url: string;
   orig: { title: string; text: string; cta: string; note: string; url: string };
   live: boolean; autoPaused: boolean; pausedReason: string; liveAt: string | null;
@@ -49,6 +49,7 @@ const Tile = ({ v, l }: { v: string; l: string }) => (
 function statusOf(o: Offer): { kind: "live" | "off" | "bad" | "draft"; label: string } {
   if (!o.url) return { kind: "draft", label: "Draft, no link yet" };
   if (o.autoPaused) return { kind: "bad", label: "Paused: " + o.pausedReason };
+  if (o.network === "own" && !o.live && !o.liveAt) return { kind: "draft", label: "Draft" };
   return o.live ? { kind: "live", label: "Live" } : { kind: "off", label: "Switched off" };
 }
 
@@ -140,6 +141,102 @@ function OfferCard({ o, pages, act }: { o: Offer; pages: PageDef[]; act: (b: any
       {edit ? <CopyForm pages={pages} init={{ title: o.title, text: o.text, cta: o.cta, note: o.note, url: o.url, pages: o.pages }} submitLabel="Save" onCancel={() => setEdit(false)}
         onSubmit={async (v) => { await act({ id: o.id, op: "save", ...v }); setEdit(false); }} /> : null}
     </div>
+  );
+}
+
+const OWN_BLANK = { name: "", title: "", text: "", cta: "", note: "", url: "", pages: [] as string[] };
+const CONFIRM_SHOW = "Show this ad to readers on the site?";
+
+function OwnForm({ pages, init, live, onSubmit, onCancel }: {
+  pages: PageDef[]; init: typeof OWN_BLANK; live: boolean; onSubmit: (v: typeof OWN_BLANK, live: boolean) => Promise<void>; onCancel: () => void;
+}) {
+  const [v, setV] = useState(init); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const set = (k: string, x: string) => setV({ ...v, [k]: x });
+  const all = pages.length > 0 && pages.every((p) => v.pages.includes(p.key));
+  const send = async (show: boolean) => {
+    if (show && !confirm(CONFIRM_SHOW)) return;
+    setBusy(true); setErr("");
+    try { await onSubmit(v, show); } catch (x: any) { setErr(x.message); }
+    setBusy(false);
+  };
+  return (
+    <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(e) => e.preventDefault()}>
+      <label className="text-xs text-core-muted sm:col-span-2">Name (only you see it)<input className={field} value={v.name} maxLength={60} onChange={(e) => set("name", e.target.value)} /></label>
+      <label className="text-xs text-core-muted">Heading<input className={field} value={v.title} maxLength={80} onChange={(e) => set("title", e.target.value)} /></label>
+      <label className="text-xs text-core-muted">Button text<input className={field} value={v.cta} maxLength={30} onChange={(e) => set("cta", e.target.value)} /></label>
+      <label className="text-xs text-core-muted sm:col-span-2">Text (one or two lines)<textarea className={field} rows={2} value={v.text} maxLength={220} onChange={(e) => set("text", e.target.value)} /></label>
+      <label className="text-xs text-core-muted sm:col-span-2">Small note (optional)<input className={field} value={v.note} maxLength={140} onChange={(e) => set("note", e.target.value)} /></label>
+      <label className="text-xs text-core-muted sm:col-span-2">Link (https)<input className={field} value={v.url} maxLength={500} placeholder="https://" onChange={(e) => set("url", e.target.value)} /></label>
+      <div className="sm:col-span-2">
+        <div className="mb-1 flex flex-wrap items-center gap-3 text-xs text-core-muted">
+          Pages
+          <label className="flex cursor-pointer items-center gap-1.5 font-semibold text-core-ink">
+            <input type="checkbox" checked={all} onChange={(e) => setV({ ...v, pages: e.target.checked ? pages.map((p) => p.key) : [] })} />
+            All pages
+          </label>
+        </div>
+        <PagePicker pages={pages} value={v.pages} onChange={(p) => setV({ ...v, pages: p })} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+        <button type="button" className={btnInk} disabled={busy} onClick={() => send(true)}>Show on the site</button>
+        <button type="button" className={btn} disabled={busy} onClick={() => send(false)}>Save as draft</button>
+        <button type="button" className={btn} onClick={onCancel}>Cancel</button>
+        {live ? <span className="text-xs text-core-muted">This ad is live. Save as draft takes it off the site.</span> : null}
+        {err ? <span role="alert" className="text-xs text-core-negative">{err}</span> : null}
+      </div>
+    </form>
+  );
+}
+
+function OwnCard({ o, pages, act }: { o: Offer; pages: PageDef[]; act: (b: any) => Promise<void> }) {
+  const [edit, setEdit] = useState(false); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const st = statusOf(o);
+  const run = async (b: any) => { setBusy(true); setMsg(""); try { await act({ id: o.id, ...b }); } catch (x: any) { setMsg(x.message); } setBusy(false); };
+  return (
+    <div className="rounded-xl border border-core-line bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-center gap-2"><b className="text-sm text-core-ink">{o.name}</b><Pill kind={st.kind}>{st.label}</Pill></div>
+          <div className="mt-1.5 flex flex-wrap gap-1">{o.pages.map((p) => <span key={p} className="rounded bg-core-ink/5 px-2 py-0.5 text-xs">{pages.find((x) => x.key === p)?.label || p}</span>)}</div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className={btn} onClick={() => setEdit(!edit)}>Edit</button>
+          <button className={o.live ? btn : btnInk} disabled={busy} onClick={() => { if (o.live || confirm(CONFIRM_SHOW)) run({ op: "switch", on: !o.live }); }}>{o.live ? "Switch off" : "Switch on"}</button>
+          <button className={btn} disabled={busy} onClick={() => { if (confirm("Remove this ad?")) run({ op: "remove" }); }}>Remove</button>
+        </div>
+      </div>
+      <div className="mt-3 rounded-lg border border-dashed border-core-line p-3">
+        <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-core-muted">Sponsored</span>
+        <div className="text-sm font-semibold text-core-ink">{o.title}</div>
+        <div className="text-sm text-core-muted">{o.text}</div>
+        {o.note ? <div className="mt-1 text-xs text-core-muted">{o.note}</div> : null}
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+          <span className="rounded bg-core-ink px-2.5 py-1 font-semibold text-white">{o.cta} &rarr;</span>
+          <span className="break-all text-core-muted">{o.url}</span>
+        </div>
+      </div>
+      {msg ? <p className="mt-2 text-xs text-core-negative">{msg}</p> : null}
+      {edit ? <OwnForm pages={pages} live={o.live} init={{ name: o.name, title: o.title, text: o.text, cta: o.cta, note: o.note, url: o.url, pages: o.pages }} onCancel={() => setEdit(false)}
+        onSubmit={async (v, live) => { await act({ id: o.id, op: "own", live, ...v }); setEdit(false); }} /> : null}
+    </div>
+  );
+}
+
+function OwnAds({ ads, pages, act }: { ads: Offer[]; pages: PageDef[]; act: (b: any) => Promise<void> }) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-core-muted">Your own ads ({ads.length})</h2>
+        <button className={btnInk} onClick={() => setAdding(!adding)}>+ Add your own ad</button>
+      </div>
+      {adding ? (
+        <div className="rounded-xl border border-core-line bg-white p-4">
+          <OwnForm pages={pages} live={false} init={OWN_BLANK} onCancel={() => setAdding(false)} onSubmit={async (v, live) => { await act({ op: "own", live, ...v }); setAdding(false); }} />
+        </div>
+      ) : null}
+      {ads.map((o) => <OwnCard key={o.id} o={o} pages={pages} act={act} />)}
+    </section>
   );
 }
 
@@ -249,7 +346,9 @@ export default function AdTracker() {
   if (err) return <p className="container-core py-10 text-core-negative">{err}</p>;
   if (!st) return <p className="container-core py-10 text-core-muted">Loading…</p>;
   const offers = st.offers || [];
-  const live = offers.filter((o) => o.live && !o.autoPaused && o.url), paused = offers.filter((o) => o.autoPaused), drafts = offers.filter((o) => !o.url);
+  const live = offers.filter((o) => o.live && !o.autoPaused && o.url), paused = offers.filter((o) => o.autoPaused);
+  const drafts = offers.filter((o) => statusOf(o).kind === "draft");
+  const own = offers.filter((o) => o.network === "own"), partner = offers.filter((o) => o.network !== "own");
   const tabs: [string, string][] = [["overview", "Overview"], ["offers", `Offers (${offers.length})`], ["suggestions", "Suggestions"], ["earnings", "Earnings"], ["setup", "Setup"]];
   return (
     <div className="container-core space-y-6 py-8">
@@ -258,13 +357,16 @@ export default function AdTracker() {
       {!st.ok ? <div className="rounded-xl bg-core-negative/10 p-4 text-sm text-core-negative">The database could not be read: {st.error}. Run supabase/migration_ad_tracker.sql in Supabase and check SUPABASE_SERVICE_ROLE_KEY.</div> : null}
       {tab === "overview" ? (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><Tile v={String(live.length)} l="Cards showing on the site" /><Tile v={String(offers.length - live.length - paused.length - drafts.length)} l="Switched off" /><Tile v={String(paused.length)} l="Paused by the health check" /><Tile v={String(drafts.length)} l="Drafts without a link" /></div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><Tile v={String(live.length)} l="Cards showing on the site" /><Tile v={String(offers.length - live.length - paused.length - drafts.length)} l="Switched off" /><Tile v={String(paused.length)} l="Paused by the health check" /><Tile v={String(drafts.length)} l="Drafts" /></div>
           {offers.length === 0 ? <p className="rounded-xl border border-core-line bg-white p-6 text-sm text-core-muted">No cards yet, so nothing sponsored shows on the site. Pick campaigns in Suggestions and add them as drafts.</p> : null}
           {paused.map((o) => <div key={o.id} className="rounded-xl bg-core-negative/10 p-3 text-sm"><b>Paused: {o.name || o.id}</b>. {o.pausedReason}. Its card is hidden until the campaign is back.</div>)}
           {offers.map((o) => { const s = statusOf(o); return <div key={o.id} className="flex items-center justify-between rounded-xl border border-core-line bg-white px-4 py-2.5 text-sm"><span>{o.name || o.id}</span><Pill kind={s.kind}>{s.label}</Pill></div>; })}
         </div>
       ) : null}
-      {tab === "offers" ? <div className="space-y-4">{offers.length ? offers.map((o) => <OfferCard key={o.id} o={o} pages={st.pages} act={act} />) : <p className="text-sm text-core-muted">Nothing added yet.</p>}
+      {tab === "offers" ? <div className="space-y-4">
+        <OwnAds ads={own} pages={st.pages} act={act} />
+        <h2 className="pt-2 text-xs font-bold uppercase tracking-[0.1em] text-core-muted">Affiliate cards ({partner.length})</h2>
+        {partner.length ? partner.map((o) => <OfferCard key={o.id} o={o} pages={st.pages} act={act} />) : <p className="text-sm text-core-muted">Nothing added yet.</p>}
         <p className="max-w-3xl text-xs text-core-muted">When several live offers match a page, the card rotates between them on each visit. A paused card returns by itself on the next sync once its campaign is fine. Switching on or off takes effect on the site within about a minute.</p></div> : null}
       {tab === "suggestions" ? <Suggestions st={st} pages={st.pages} added={new Set(offers.flatMap((o) => [o.id, ...(o.campaignId ? [(o.network === "admitad" ? "a" : "x") + o.campaignId] : [])]))} act={act} /> : null}
       {tab === "earnings" ? <Earnings st={st} /> : null}

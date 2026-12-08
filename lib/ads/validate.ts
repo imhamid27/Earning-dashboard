@@ -25,6 +25,18 @@ export function parseFields(b: any, needUrl: boolean): Fields | { error: string 
   return { title, text, cta, note, url };
 }
 
+export const MAX_OWN_ADS = 20;
+
+// Our own ads: everything but the note is required, and the link is kept exactly as typed.
+export function parseOwn(b: any): (Fields & { name: string }) | { error: string } {
+  const name = str(b?.name, 60);
+  if (!name) return { error: "Name is required (60 characters at most)" };
+  const raw = typeof b?.url === "string" ? b.url.trim() : "";
+  if (!isHttps(raw)) return { error: "Link must be a full https address (500 characters at most)" };
+  const f = parseFields({ ...b, url: "" }, false);
+  return "error" in f ? f : { ...f, url: raw, name };
+}
+
 export function parsePages(p: unknown): string[] | { error: string } {
   if (!Array.isArray(p) || p.length < 1 || p.length > PAGE_KEYS.length) return { error: "Choose at least one page" };
   if (!p.every((x) => typeof x === "string" && PAGE_KEYS.includes(x))) return { error: "Unknown page" };
