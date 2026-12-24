@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase";
+import { publicSector } from "@/lib/sector";
 import { jsonOk, jsonError, cleanQuarterLabel, todayIST, daysAgoIST } from "@/lib/api";
 import { pctChange, TURNED_PROFITABLE, TURNED_LOSS_MAKING } from "@/lib/growth";
 
@@ -123,7 +124,7 @@ export async function GET(req: NextRequest) {
       profPairs++;
     }
 
-    const sector = (row as any).companies?.sector ?? null;
+    const sector = publicSector((row as any).companies?.sector);
     if (sector) {
       const s = bySector.get(sector) ?? { rev: 0, revPrev: 0, prof: 0, profPrev: 0, reported: 0, revPairs: 0, profPairs: 0 };
       // Only include in sector aggregate when both years exist — avoids inflating

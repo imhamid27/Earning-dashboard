@@ -111,7 +111,7 @@ export default function ScreenerPage() {
           .map((r: LatestQuarterRow): ScreenerRow => ({
             ticker:       r.ticker,
             company_name: r.company_name,
-            sector:       r.sector ?? "Other",
+            sector:       r.sector ?? "",
             cap:          r.market_cap_bucket ?? null,
             rev:          r.revenue!,
             rev_g:        r.revenue_yoy ?? null,
@@ -346,7 +346,7 @@ export default function ScreenerPage() {
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="inline-block bg-core-surface border border-core-line rounded px-1.5 py-0.5 text-[10px] font-semibold text-core-muted whitespace-nowrap">
-                        {r.sector}
+                        {r.sector || "—"}
                       </span>
                     </td>
                     <td className="px-3 py-2.5">

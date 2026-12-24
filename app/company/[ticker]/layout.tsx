@@ -22,6 +22,7 @@ import {
   SOCIAL_CARD_DEFAULTS,
 } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
+import { publicSector } from "@/lib/sector";
 import JsonLd from "@/components/JsonLd";
 import FaqBlock from "@/components/FaqBlock";
 import Glossary from "@/components/Glossary";
@@ -93,7 +94,12 @@ async function getCompanyAndLatest(
       Array.isArray(quarters) && quarters.length > 0
         ? (quarters[0] as LatestQuarter)
         : null;
-    return { company: (company as CompanyMeta) ?? null, latest };
+    return {
+      company: company
+        ? ({ ...company, sector: publicSector((company as CompanyMeta).sector) } as CompanyMeta)
+        : null,
+      latest,
+    };
   } catch {
     return { company: null, latest: null };
   }

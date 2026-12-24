@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase";
+import { publicSector } from "@/lib/sector";
 import { jsonOk, jsonError, cleanQuarterLabel, cleanSector, cleanBucket, cleanSearch, todayIST } from "@/lib/api";
 import { pctChange, withGrowth } from "@/lib/growth";
 import type { LatestQuarterRow } from "@/lib/types";
@@ -171,7 +172,7 @@ export async function GET(req: NextRequest) {
       return {
         company_id: c.id,
         company_name: c.company_name,
-        sector: c.sector,
+        sector: publicSector(c.sector),
         industry: c.industry,
         exchange: c.exchange,
         ticker: c.ticker,
@@ -214,7 +215,7 @@ export async function GET(req: NextRequest) {
     return {
       company_id: c.id,
       company_name: c.company_name,
-      sector: c.sector,
+      sector: publicSector(c.sector),
       industry: c.industry,
       exchange: c.exchange,
       ticker: c.ticker,

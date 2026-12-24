@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase";
+import { publicSector } from "@/lib/sector";
 import { jsonOk, jsonError, cleanQuarterLabel } from "@/lib/api";
 
 // GET /api/sectors?quarter=Q4 FY26
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
   const bySector = new Map<string, SectorAgg>();
 
   for (const r of currentRows) {
-    const sector = (r as any).companies?.sector ?? null;
+    const sector = publicSector((r as any).companies?.sector);
     if (!sector) continue;
     const p = priorByTicker.get(r.ticker);
     const s = bySector.get(sector) ?? {

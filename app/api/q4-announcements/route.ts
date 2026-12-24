@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase";
+import { publicSector } from "@/lib/sector";
 import { jsonOk, jsonError, cleanQuarterLabel, todayIST, daysAgoIST } from "@/lib/api";
 import { pctChange } from "@/lib/growth";
 
@@ -169,7 +170,7 @@ export async function GET(req: NextRequest) {
     per.set(e.ticker, {
       ticker: e.ticker,
       company_name: info.company_name ?? e.ticker,
-      sector: info.sector ?? null,
+      sector: publicSector(info.sector),
       industry: info.industry ?? null,
       revenue: numbers?.revenue ?? null,
       net_profit: numbers?.net_profit ?? null,
@@ -229,7 +230,7 @@ export async function GET(req: NextRequest) {
       perDate.set(e.ticker, {
         ticker: e.ticker,
         company_name: (e as any).companies?.company_name ?? e.ticker,
-        sector: (e as any).companies?.sector ?? null,
+        sector: publicSector((e as any).companies?.sector),
         purpose: e.purpose ?? null
       });
     }

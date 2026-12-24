@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase";
+import { publicSector } from "@/lib/sector";
 import { jsonOk, jsonError, todayIST } from "@/lib/api";
 
 // GET /api/upcoming
@@ -36,7 +37,7 @@ export async function GET(_req: NextRequest) {
       byKey.set(key, {
         ticker: e.ticker,
         company_name: e.companies?.company_name ?? e.ticker,
-        sector: e.companies?.sector ?? null,
+        sector: publicSector(e.companies?.sector),
         next_result_date: e.announcement_date,
         purpose: e.purpose
       });
@@ -62,7 +63,7 @@ export async function GET(_req: NextRequest) {
     .map((c) => ({
       ticker: c.ticker,
       company_name: c.company_name,
-      sector: c.sector,
+      sector: publicSector(c.sector),
       next_result_date: c.next_result_date!,
       purpose: null as string | null
     }));

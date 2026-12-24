@@ -156,14 +156,14 @@ SECTOR_MAP = [
 ]
 
 
-def pick_sector(industry: str | None) -> str:
+def pick_sector(industry: str | None) -> str | None:
     if not industry:
-        return "Other"
+        return None
     for sector, tokens in SECTOR_MAP:
         for t in tokens:
             if t.lower() in industry.lower():
                 return sector
-    return "Other"
+    return None
 
 
 def bucket_from_yearhigh(row: dict) -> str | None:

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase";
+import { publicSector } from "@/lib/sector";
 import { jsonOk, jsonError, cleanQuarterLabel } from "@/lib/api";
 import { pctChange } from "@/lib/growth";
 
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
     return {
       ticker: r.ticker,
       company_name: (r as any).companies?.company_name ?? r.ticker,
-      sector: (r as any).companies?.sector ?? null,
+      sector: publicSector((r as any).companies?.sector),
       revenue: r.revenue,
       net_profit: r.net_profit,
       revenue_yoy: pctChange(r.revenue, base?.revenue ?? null),

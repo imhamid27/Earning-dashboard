@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase";
 import { jsonOk, jsonError, cleanTicker } from "@/lib/api";
 import { withGrowth } from "@/lib/growth";
+import { publicSector } from "@/lib/sector";
 
 // GET /api/companies/[ticker]
 // Returns: { company, quarters: [...with QoQ/YoY growth] }
@@ -91,5 +92,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tic
   // link in the company page header.
   const latest_filing_url = eventsWithUrl.length > 0 ? eventsWithUrl[0].url : null;
 
-  return jsonOk({ company, quarters: enriched, latest_filing_url });
+  return jsonOk({
+    company: { ...company, sector: publicSector(company.sector) },
+    quarters: enriched,
+    latest_filing_url,
+  });
 }
