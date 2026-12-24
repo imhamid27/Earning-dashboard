@@ -53,12 +53,20 @@ def list_tickers(sb, limit: int | None) -> list[str]:
     return tickers[:limit] if limit else tickers
 
 
-def fetch_eod(tickers: list[str], target_date: date) -> list[dict[str, Any]]:
-    """Download the last 5 trading days and extract the target date row."""
+def safe(v) -> float | None:
+    try:
+        f = float(v)
+        return round(f, 4) if math.isfinite(f) else None
+    except Exception:
+        return None
+
+
+def fetch_eod(tickers: list[str], target_dates: list[date]) -> list[dict[str, Any]]:
+    """Download the last ~10 trading days and extract the rows for target_dates."""
     try:
         df = yf.download(
             tickers=" ".join(tickers),
-            period="5d",
+            period="10d",
             interval="1d",
             group_by="ticker",
             auto_adjust=False,
@@ -72,6 +80,7 @@ def fetch_eod(tickers: list[str], target_date: date) -> list[dict[str, Any]]:
     if df is None or df.empty:
         return []
 
+    target_set = set(target_dates)
     rows: list[dict[str, Any]] = []
     is_multi = isinstance(df.columns, pd.MultiIndex)
 
@@ -88,34 +97,25 @@ def fetch_eod(tickers: list[str], target_date: date) -> list[dict[str, Any]]:
             if sub.empty:
                 continue
 
-            # Filter to the target date only.
             sub.index = pd.to_datetime(sub.index)
-            day_rows = sub[sub.index.date == target_date]
-            if day_rows.empty:
+            sub = sub[[d in target_set for d in sub.index.date]]
+            if sub.empty:
                 continue
 
-            row = day_rows.iloc[0]
-            close_val = row.get("Close")
-            if close_val is None or not math.isfinite(float(close_val)):
-                continue
-
-            def safe(v) -> float | None:
-                try:
-                    f = float(v)
-                    return round(f, 4) if math.isfinite(f) else None
-                except Exception:
-                    return None
-
-            rows.append({
-                "ticker":    t,
-                "date":      target_date.isoformat(),
-                "open":      safe(row.get("Open")),
-                "high":      safe(row.get("High")),
-                "low":       safe(row.get("Low")),
-                "close":     safe(close_val),
-                "adj_close": safe(row.get("Adj Close")),
-                "volume":    int(float(row["Volume"])) if row.get("Volume") and math.isfinite(float(row["Volume"])) else None,
-            })
+            for idx, row in sub.iterrows():
+                close_val = row.get("Close")
+                if close_val is None or not math.isfinite(float(close_val)):
+                    continue
+                rows.append({
+                    "ticker":    t,
+                    "date":      idx.date().isoformat(),
+                    "open":      safe(row.get("Open")),
+                    "high":      safe(row.get("High")),
+                    "low":       safe(row.get("Low")),
+                    "close":     safe(close_val),
+                    "adj_close": safe(row.get("Adj Close")),
+                    "volume":    int(float(row["Volume"])) if row.get("Volume") and math.isfinite(float(row["Volume"])) else None,
+                })
         except Exception:
             continue
 
@@ -142,20 +142,34 @@ def upsert_rows(sb, rows: list[dict[str, Any]]) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
-    ap.add_argument("--date", help="YYYY-MM-DD, defaults to today")
+    ap.add_argument("--date", help="YYYY-MM-DD, defaults to today (IST)")
+    ap.add_argument("--days", type=int, default=1,
+                    help="also (re)fill the previous weekdays, e.g. --days 5 repairs gaps (max 8)")
     args = ap.parse_args()
 
     if not SUPABASE_URL or not SUPABASE_KEY:
         print("Missing NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY", file=sys.stderr)
         return 2
 
-    target_date = date.fromisoformat(args.date) if args.date else date.today()
+    ist_now = datetime.utcnow() + timedelta(hours=5, minutes=30)
+    target_date = date.fromisoformat(args.date) if args.date else ist_now.date()
 
-    # Skip weekends — NSE is closed Sat/Sun.
-    if target_date.weekday() >= 5:
-        print(f"Skipping {target_date} (weekend). Run with --date for a specific date.")
+    # Weekdays to fill: target_date and the previous (days-1) weekdays.
+    target_dates: list[date] = []
+    d = target_date
+    while len(target_dates) < max(1, min(args.days, 8)):
+        if d.weekday() < 5:          # NSE is closed Sat/Sun
+            target_dates.append(d)
+        d -= timedelta(days=1)
+
+    # Never store a partial bar as the day's close: today's row is only
+    # written once the market has closed and the close is final.
+    if ist_now.date() in target_dates and (ist_now.hour, ist_now.minute) < (15, 45):
+        target_dates.remove(ist_now.date())
+        print(f"Market not closed yet ({ist_now:%H:%M} IST) - skipping today's row.")
+    if not target_dates:
+        print("Nothing to write.")
         return 0
-
     sb = create_client(SUPABASE_URL, SUPABASE_KEY)
     tickers = list_tickers(sb, args.limit)
 
@@ -163,7 +177,7 @@ def main() -> int:
         print("No tickers found.")
         return 0
 
-    print(f"EOD price history: {target_date} · {len(tickers)} tickers")
+    print(f"EOD price history: {[d.isoformat() for d in target_dates]} · {len(tickers)} tickers")
     total_batches = math.ceil(len(tickers) / BATCH_SIZE)
     total_rows = 0
 
@@ -173,7 +187,7 @@ def main() -> int:
         print(f"  batch {batch_num}/{total_batches}: {len(chunk)} tickers ...", end=" ", flush=True)
         t0 = time.time()
 
-        rows = fetch_eod(chunk, target_date)
+        rows = fetch_eod(chunk, target_dates)
         written = upsert_rows(sb, rows)
         total_rows += written
 
@@ -183,7 +197,7 @@ def main() -> int:
         if i + BATCH_SIZE < len(tickers):
             time.sleep(2)
 
-    print(f"Done. {total_rows} rows written for {target_date}.")
+    print(f"Done. {total_rows} rows written for {len(target_dates)} day(s).")
     return 0 if total_rows > 0 else 1
 
 

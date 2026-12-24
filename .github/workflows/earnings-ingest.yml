@@ -166,7 +166,7 @@ jobs:
               # active tickers; powers market-movers return calculations.
               # Skips weekends automatically; || true so a Yahoo blip
               # (holiday, no data) never fails the workflow.
-              python scripts/eod_price_history.py || true
+              echo 'EOD prices now run in eod-prices.yml'
               # Company news — SerpAPI Google News per company (skips tickers
               # already refreshed within 20h, so safe to run 3x daily).
               python scripts/fetch_company_news.py || true
@@ -199,7 +199,7 @@ jobs:
               python scripts/bse_documents.py
               python scripts/screener_results.py --missing
               # Catch any price-history gaps from the week (skips Sun itself).
-              python scripts/eod_price_history.py || true
+              echo 'EOD prices now run in eod-prices.yml'
               # Full commentary refresh on Sunday — regenerates all rows
               # for the current quarter so any data corrections from the
               # week are reflected in the live commentary block.

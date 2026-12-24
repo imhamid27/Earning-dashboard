@@ -1,0 +1,46 @@
+name: eod-prices
+
+# ===========================================================================
+# Official end-of-day closes for stock_price_history.
+# Runs 16:00 IST (10:30 UTC) Mon-Fri, after the 15:30 close. Separate from
+# earnings-ingest so a long/cancelled ingest run can never skip it.
+# --days 5 re-fills the last 5 weekdays, so a missed run heals itself and
+# any earlier intraday value is overwritten with the final close.
+# Fails loudly (no `|| true`) so a broken run is visible in Actions.
+# ===========================================================================
+
+on:
+  schedule:
+    - cron: '30 10 * * 1-5'
+    - cron: '30 12 * * 1-5'   # second pass in case Yahoo/GitHub was late
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Weekdays to (re)fill, ending today (max 8)'
+        default: '5'
+
+concurrency:
+  group: eod-prices
+  cancel-in-progress: false
+
+jobs:
+  eod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL:  ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Install Python deps
+        run: pip install -r scripts/requirements.txt
+
+      - name: Write EOD closes
+        run: python scripts/eod_price_history.py --days "${{ inputs.days || '5' }}"
