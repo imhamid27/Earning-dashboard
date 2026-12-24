@@ -289,7 +289,7 @@ export default function MarketMoversPage() {
       {/* ── Error ── */}
       {error ? (
         <div className="py-16 text-center space-y-3">
-          <p className="text-[14px] text-core-muted">{error}</p>
+          <p className="text-[14px] text-core-muted">The market movers could not be loaded just now. Please try again in a moment.</p>
           <button
             onClick={() => load(period, sector)}
             className="text-[13px] font-medium text-core-ink underline underline-offset-2 hover:text-core-pink"

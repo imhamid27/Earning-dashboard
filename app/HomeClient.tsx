@@ -611,7 +611,7 @@ export default function DashboardPage() {
 
   if (error) return (
     <div className="container-core py-10">
-      <EmptyState title="Couldn't load the dashboard" message={error}
+      <EmptyState title="Couldn't load the dashboard" message="Something went wrong while loading today's results. Please try again in a moment."
         cta={<button onClick={fetchAll} className="btn-ink">Retry</button>} />
     </div>
   );

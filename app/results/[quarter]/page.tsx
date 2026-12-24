@@ -157,7 +157,7 @@ export default function ResultsPage() {
       <PageRail>
 
       {err ? (
-        <EmptyState title="Couldn't load" message={err} />
+        <EmptyState title="Couldn't load these results" message="Something went wrong while loading this page. Please refresh and try again." />
       ) : !data ? (
         <FilingLoader quarter={quarter} total={500} label="Reading filings" />
       ) : data.dates.length === 0 ? (

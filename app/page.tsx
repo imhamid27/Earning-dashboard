@@ -223,7 +223,7 @@ export default async function Home() {
     },
     {
       q: `What makes this dashboard different?`,
-      a: `Speed, structured data, and verifiable sources. Every metric on the site comes directly from NSE/BSE XBRL filings — not transcripts, not broker rewrites — and the database refreshes every two hours. Pages are designed for fast scanning (KPI strips, sector heatmaps) and for direct linking from search engines and AI answer engines, with no paywall and no login.`,
+      a: `Speed, structured data, and verifiable sources. Every metric on the site comes directly from NSE/BSE XBRL filings — not transcripts, not broker rewrites — and the database refreshes every two hours. Pages are designed for fast scanning (KPI strips, sector heatmaps) and for direct linking from search engines, with no paywall and no login.`,
     },
     {
       q: `Where do you source the data?`,
@@ -231,7 +231,7 @@ export default async function Home() {
     },
     {
       q: `Is the data delayed?`,
-      a: `Quarterly results are picked up within roughly two hours of the company filing with the exchanges — that's how often our ingestion sweeps run during the trading day, with three full sweeps daily as backstops. Live trading prices on company pages are refreshed every few minutes during market hours and clearly badged "LIVE" or "CLOSED" depending on session state.`,
+      a: `Quarterly results are picked up within roughly two hours of the company filing with the exchanges — that's how often we check the exchanges during the trading day, with three full checks daily as a backstop. Live trading prices on company pages are refreshed every few minutes during market hours and clearly badged "LIVE" or "CLOSED" depending on session state.`,
     },
     {
       q: `Which companies are tracked?`,

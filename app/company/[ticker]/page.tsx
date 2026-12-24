@@ -327,7 +327,7 @@ export default function CompanyDetail() {
 
   if (err) return (
     <div className="container-core py-10">
-      <EmptyState title="Company not found" message={err} cta={<Link href="/" className="link-pink text-sm">← Back to dashboard</Link>} />
+      <EmptyState title="Company not found" message="We couldn't find that company. Check the ticker, or search for it from the dashboard." cta={<Link href="/" className="link-pink text-sm">← Back to dashboard</Link>} />
     </div>
   );
   // SSR-visible H1 in the loading branch — Bing/Google crawlers don't
@@ -520,8 +520,8 @@ export default function CompanyDetail() {
 
       {data.quarters.length === 0 ? (
         <EmptyState
-          title="No quarterly data for this company yet"
-          message="Run the ingestion script to pull historical financials."
+          title="No results filed yet"
+          message="This company hasn't reported quarterly results to NSE or BSE since it listed here. They'll appear on this page as soon as it files."
         />
       ) : tab !== "overview" ? null : (
         <>
