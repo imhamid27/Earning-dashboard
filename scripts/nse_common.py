@@ -68,6 +68,7 @@ NSE_ARCHIVES = "https://nsearchives.nseindia.com"
 PRIMERS: dict[str, str] = {
     "/api/event-calendar":               "/companies-listing/corporate-filings-event-calendar",
     "/api/corporates-financial-results": "/companies-listing/corporate-filings-financial-results",
+    "/api/corporates-corporateActions":  "/companies-listing/corporate-filings-actions",
 }
 
 DEFAULT_TIMEOUT = 25

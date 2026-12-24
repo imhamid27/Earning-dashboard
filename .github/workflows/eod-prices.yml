@@ -44,3 +44,8 @@ jobs:
 
       - name: Write EOD closes
         run: python scripts/eod_price_history.py --days "${{ inputs.days || '5' }}"
+
+      # Back-adjust history for splits/bonuses whose ex-date has arrived, so
+      # the new price doesn't show up as a crash on /market-movers.
+      - name: Adjust splits and bonuses
+        run: python scripts/adjust_corporate_actions.py --days 10
