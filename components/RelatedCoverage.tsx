@@ -35,6 +35,19 @@ function relativeTime(iso: string | null | undefined): string {
   return days === 1 ? "Yesterday" : `${days}d ago`;
 }
 
+// Feed headlines can carry HTML entities (&amp;, &#39;) and stray double spaces.
+function cleanHeadline(raw: string): string {
+  const named: Record<string, string> = {
+    "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&nbsp;": " ",
+  };
+  return raw
+    .replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (m) => named[m])
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 // Tier 1 → solid/vivid   Tier 2 → medium   Tier 3 → muted
 function sourceDot(name: string): string {
   const n = name.toLowerCase();
@@ -80,16 +93,12 @@ function IconRefresh({ spinning }: { spinning: boolean }) {
 // Single story card — Inshorts style
 //
 //  [Headline]
-//  [AI brief — 2-3 sentences]
 //  [● Source ↗]   [Sector tag]   [time]
 // ---------------------------------------------------------------------------
 function StoryCard({ item }: { item: CoverageItem }) {
   const time    = relativeTime(item.published_at);
   const label   = item.matched_company || item.matched_sector;
-
-  // commentary holds the AI-generated brief; fall back to the title if empty
-  const brief   = item.commentary?.trim() || "";
-  const showBrief = brief.length > 20 && brief.toLowerCase() !== item.title.toLowerCase().slice(0, brief.length);
+  const title   = cleanHeadline(item.title);
 
   return (
     <li className="px-4 py-4 hover:bg-gray-50/60 transition-colors group">
@@ -102,15 +111,8 @@ function StoryCard({ item }: { item: CoverageItem }) {
         className="block text-[13.5px] font-semibold leading-snug text-core-ink
                    group-hover:text-core-pink transition-colors line-clamp-2"
       >
-        {item.title}
+        {title}
       </a>
-
-      {/* AI brief — 2-3 sentences */}
-      {showBrief && (
-        <p className="mt-1.5 text-[12.5px] leading-[1.55] text-gray-500 line-clamp-3">
-          {brief}
-        </p>
-      )}
 
       {/* Footer row */}
       <div className="mt-2.5 flex items-center gap-2 flex-wrap">
