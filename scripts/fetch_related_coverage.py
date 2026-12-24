@@ -134,9 +134,11 @@ SECTOR_INFO: dict[str, dict] = {
     "Financials":      {"q": "india banking NBFC finance quarterly results earnings",
                         "kw": ["bank", "nbfc", "financial", "lending", "credit", "insurance", "npa"]},
     "Technology":      {"q": "india IT software technology quarterly results earnings",
-                        "kw": ["it ", "software", "tech", "infosys", "tcs", "wipro", "hcl"]},
+                        "kw": ["it sector", "it services", "it stocks", "it major", "it firm", "software",
+                               "infosys", "tcs", "wipro", "hcltech", "tech mahindra", "techm", "ltimindtree"]},
     "Information Technology": {"q": "india IT software technology quarterly results earnings",
-                        "kw": ["it ", "software", "tech", "infosys", "tcs", "wipro", "hcl"]},
+                        "kw": ["it sector", "it services", "it stocks", "it major", "it firm", "software",
+                               "infosys", "tcs", "wipro", "hcltech", "tech mahindra", "techm", "ltimindtree"]},
     "Energy":          {"q": "india oil gas energy refinery quarterly results earnings",
                         "kw": ["oil", "gas", "energy", "refin", "petrol", "ongc", "reliance"]},
     "Consumer Goods":  {"q": "india FMCG consumer goods quarterly results earnings",
@@ -144,7 +146,7 @@ SECTOR_INFO: dict[str, dict] = {
     "Consumer Staples":{"q": "india FMCG consumer goods quarterly results earnings",
                         "kw": ["fmcg", "consumer", "hul", "nestle", "dabur", "marico"]},
     "Pharmaceuticals": {"q": "india pharma pharmaceutical quarterly results earnings",
-                        "kw": ["pharma", "drug", "medicine", "api", "cipla", "sun pharma"]},
+                        "kw": ["pharma", "drug", "medicine", "cipla", "sun pharma"]},
     "Healthcare":      {"q": "india pharma healthcare quarterly results earnings",
                         "kw": ["pharma", "drug", "hospital", "healthcare", "cipla", "sun pharma"]},
     "Materials":       {"q": "india steel metals materials quarterly results earnings",
@@ -229,10 +231,26 @@ def is_earnings_relevant(title: str) -> bool:
 
 
 def sector_matches(title: str, sector: str) -> bool:
-    info = SECTOR_INFO.get(sector, {})
-    keywords = info.get("kw", [sector.lower()])
+    """True only when the headline clearly belongs to the sector.
+
+    Keywords match on word boundaries (never inside another word, so "it" can't
+    match "profit"), and sectors we have no keyword list for (e.g. "Other")
+    never match, rather than falling back to matching the sector's own name.
+    """
+    info = SECTOR_INFO.get(sector)
+    if not info:
+        return False
     t = title.lower()
-    return any(kw in t for kw in keywords)
+    for kw in info["kw"]:
+        kw = kw.strip().lower()
+        if not kw:
+            continue
+        # Stems ("refin", "alumin") may continue into a longer word; short
+        # keywords must be whole words.
+        tail = r"\b" if len(kw) <= 3 else ""
+        if re.search(r"\b" + re.escape(kw) + tail, t):
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -701,7 +719,13 @@ def main() -> int:
         print(f"  {sector} ({direction}): {q[:55]}")
         items = fetch_gnews(q, max_items=args.max_gnews)
         print(f"    → {len(items)} articles from credible sources")
-        add_items(items, sector, None, reason)
+        # Search results are only loosely related; tag an article with this
+        # sector only when its own headline matches.
+        for art in items:
+            if sector_matches(art["title"], sector):
+                add_items([art], sector, None, reason)
+            else:
+                add_items([art], None, None, None)
         time.sleep(0.8)
 
     # Outlier-targeted
@@ -712,7 +736,11 @@ def main() -> int:
         print(f"  Outlier {o['company_name']}: {q[:55]}")
         items  = fetch_gnews(q, max_items=3)
         print(f"    → {len(items)} articles")
-        add_items(items, o.get("sector"), o["company_name"], reason)
+        for art in items:
+            if first_word.lower() in art["title"].lower():
+                add_items([art], o.get("sector"), o["company_name"], reason)
+            else:
+                add_items([art], None, None, None)
         time.sleep(0.8)
 
     print(f"\n  Total unique articles: {len(all_items)}")
